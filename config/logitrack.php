@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'shipment_prefix' => env('SHIPMENT_PREFIX', 'INV'),
+
+    'gps' => [
+        'radius' => (int) env('GPS_VALIDATION_RADIUS', 150),     // meter
+        'max_accuracy' => (int) env('MAX_GPS_ACCURACY', 100),    // meter
+        'max_age_seconds' => (int) env('GPS_MAX_AGE_SECONDS', 900),
+    ],
+
+    'location_interval_seconds' => (int) env('LOCATION_INTERVAL_SECONDS', 10),
+    'driver_stale_after_seconds' => (int) env('DRIVER_STALE_AFTER_SECONDS', 60),
+
+        'location' => [
+        'min_interval_seconds' => (int) env('LOCATION_MIN_INTERVAL_SECONDS', 5),
+        'max_speed_ms' => (int) env('LOCATION_MAX_SPEED_MS', 55),
+        'stationary_meters' => (int) env('LOCATION_STATIONARY_METERS', 5),
+        'stationary_seconds' => (int) env('LOCATION_STATIONARY_SECONDS', 60),
+    ],
+
+    'photo' => [
+        'disk' => env('PHOTO_DISK', 'local'),
+        'max_kb' => (int) env('PHOTO_MAX_KB', 2048),
+    ],
+];
