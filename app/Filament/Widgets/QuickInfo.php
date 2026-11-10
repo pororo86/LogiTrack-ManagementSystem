@@ -27,4 +27,6 @@ class QuickInfo extends StatsOverviewWidget
             Stat::make('Total Perusahaan Tujuan', Company::where('type', 'customer')->count()),
         ];
     }
+
+    protected int|string|array $columnSpan = 1;
 }

@@ -1,11 +1,14 @@
 @php
-    $uid = 'fm'.\Illuminate\Support\Str::random(8);
+    $uid = 'fleetmap';
     $interval = max(5, (int) config('logitrack.location_interval_seconds')) * 1000;
     $withList = $withList ?? false;
     $height = $height ?? 440;
 @endphp
 
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+@assets
+<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
+<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
+@endassets
 
 <div wire:ignore style="display:flex; gap:1rem; flex-wrap:wrap; align-items:stretch;">
     <div style="flex:2 1 420px; min-width:0;">
@@ -26,7 +29,7 @@
     </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+@script
 <script>
 (function () {
     var uid = @js($uid);
@@ -37,8 +40,16 @@
     var COLORS = { moving: '#2563eb', waiting: '#f59e0b', late: '#dc2626', done: '#16a34a' };
     var LEGEND = [['moving', 'Dalam Perjalanan'], ['waiting', 'Menunggu'], ['late', 'Terlambat'], ['done', 'Terkirim']];
 
-    var mapEl = document.getElementById(uid + '-map');
-    if (!mapEl || mapEl._leaflet_id || typeof L === 'undefined') { return; }
+        var mapEl = document.getElementById(uid + '-map');
+    if (!mapEl || mapEl._leaflet_id) { return; }
+    if (typeof L === 'undefined') {
+        var badge = document.getElementById(uid + '-live');
+        if (badge) {
+            badge.textContent = 'Leaflet gagal dimuat (cek koneksi atau pemblokir)';
+            badge.style.color = '#dc2626';
+        }
+        return;
+    }
 
     function h(tag, attrs, kids) {
         var el = document.createElement(tag);
@@ -74,6 +85,7 @@
     var selected = null;
     var fitted = false;
     var query = '';
+    var timer = null;
 
     function icon(it) {
         var dot = '<div style="width:26px;height:26px;border-radius:50%;background:' + (COLORS[it.state] || '#6b7280') +
@@ -186,6 +198,7 @@
 
     function setLive(ok, time) {
         var el = document.getElementById(uid + '-live');
+        if (!el) { return; }
         el.textContent = ok ? 'Diperbarui ' + time + ' WIB' : 'Terputus, mencoba lagi...';
         el.style.color = ok ? '#16a34a' : '#dc2626';
     }
@@ -225,7 +238,10 @@
     }
 
     function tick() {
+        // Berhenti sendiri bila halaman sudah berpindah.
+        if (!document.body.contains(mapEl)) { clearInterval(timer); return; }
         if (document.hidden) { return; }
+
         fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
             .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
             .then(function (data) { render(data); setLive(true, data.generated_at_label); })
@@ -242,6 +258,7 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); } });
     renderDetail();
     tick();
-    setInterval(tick, every);
+    timer = setInterval(tick, every);
 })();
 </script>
+@endscript

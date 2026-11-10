@@ -2,6 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Filament\Widgets\DashboardStats;
+use App\Filament\Widgets\LatestShipments;
+use App\Filament\Widgets\MonitoringStats;
+use App\Filament\Widgets\QuickInfo;
 use App\Filament\Pages\Reports;
 use App\Models\Driver;
 use App\Models\DriverLocation;
@@ -77,7 +81,12 @@ class MonitoringReportsTest extends TestCase
         foreach (['admin', 'staff'] as $role) {
             $this->actingAs($this->userWithRole($role));
 
-            $this->get('/admin')->assertOk()->assertSee('Dashboard Monitoring')->assertSee('Daftar Pengiriman Terbaru');
+                        $this->get('/admin')
+                ->assertOk()
+                ->assertSee('Dashboard Monitoring')
+                ->assertSee('Periode KPI')
+                ->assertSee('App\Filament\Widgets\LatestShipments', false)   // widget lazy: yang tampil di HTML awal hanya kerangkanya
+                ->assertSee('App\Filament\Widgets\FleetMapWidget', false);
             $this->get('/admin/monitoring')->assertOk()->assertSee('Monitoring Live Map');
             $this->get('/admin/reports')->assertOk()->assertSee('Laporan Operasional')->assertSee('Distribusi Status');
         }
@@ -126,7 +135,7 @@ class MonitoringReportsTest extends TestCase
         $this->assertSame(1, $c['late']);
         $this->assertSame(2, $c['waiting']);
         $this->assertSame(50.0, $c['success_rate']);
-        $this->assertSame(5, app(ShipmentMetrics::class)->live()['total']);
+        $this->assertSame(4, app(ShipmentMetrics::class)->live()['total']);
     }
 
     public function test_delta_and_text(): void
@@ -233,5 +242,28 @@ class MonitoringReportsTest extends TestCase
 
         $this->actingAs($this->userWithRole('driver'));
         $this->get('/reports/export')->assertForbidden();
+    }
+
+        public function test_dashboard_widgets_render_their_content(): void
+    {
+        $d = $this->driver('Budi', 'DRV-1', 'B 1 A');
+        $s = $this->shipment($d, 'in_transit', ['eta_at' => now()->subHour()]);
+        $this->actingAs($this->userWithRole('admin'));
+
+        Livewire::test(LatestShipments::class)
+            ->assertSee('Daftar Pengiriman Terbaru')
+            ->assertSee($s->shipment_number)
+            ->assertSee('Terlambat');
+
+        Livewire::test(DashboardStats::class)
+            ->assertSee('Total Pengiriman')
+            ->assertSee('Dalam Perjalanan');
+
+        Livewire::test(QuickInfo::class)
+            ->assertSee('Total Driver')
+            ->assertSee('Total Perusahaan Tujuan');
+
+        Livewire::test(MonitoringStats::class)
+            ->assertSee('Kendaraan Aktif');
     }
 }

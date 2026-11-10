@@ -47,4 +47,13 @@ class Vehicle extends Model
 
         return rtrim(rtrim(number_format($kg / 1000, 1, ',', ''), '0'), ',').' Ton';
     }
+
+        /** Dipakai driver sebagai kendaraan bawaan, atau oleh pengiriman yang belum selesai. */
+    public function isInUse(): bool
+    {
+        return Driver::where('vehicle_id', $this->id)->exists()
+            || Shipment::where('vehicle_id', $this->id)
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->exists();
+    }
 }

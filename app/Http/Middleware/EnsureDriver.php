@@ -17,6 +17,11 @@ class EnsureDriver
             abort(403, 'Akun ini bukan driver.');
         }
 
+        // Lapisan kedua: token lama tidak berlaku bila akun dinonaktifkan.
+        if (! $user->is_active) {
+            abort(403, 'Akun Anda nonaktif. Hubungi admin.');
+        }
+
         return $next($request);
     }
 }

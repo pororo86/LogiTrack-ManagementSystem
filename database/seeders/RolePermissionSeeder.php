@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\PermissionCatalog;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -13,37 +14,28 @@ class RolePermissionSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $modules = [
-            'dashboard' => ['view', 'export'],
-            'shipments' => ['view', 'create', 'update', 'delete', 'export'],
-            'monitoring' => ['view'],
-            'users' => ['view', 'create', 'update', 'delete'],
-            'roles' => ['view', 'create', 'update', 'delete'],
-            'companies' => ['view', 'create', 'update', 'delete', 'export'],
-            'vehicles' => ['view', 'create', 'update', 'delete'],
-            'reports' => ['view', 'export'],
-            'settings' => ['view', 'create', 'update', 'delete'],
-        ];
-
-        $all = [];
-        foreach ($modules as $module => $actions) {
-            foreach ($actions as $action) {
-                $all[] = Permission::findOrCreate("$module.$action", 'web')->name;
-            }
+        $all = PermissionCatalog::all();
+        foreach ($all as $name) {
+            Permission::findOrCreate($name, 'web');
         }
-        $driverApp = Permission::findOrCreate('driver-app.access', 'web')->name;
+        Permission::findOrCreate(PermissionCatalog::DRIVER_APP, 'web');
 
+        // Admin selalu memiliki seluruh izin (izin baru otomatis ikut).
         Role::findOrCreate('admin', 'web')->syncPermissions($all);
 
-        Role::findOrCreate('staff', 'web')->syncPermissions([
-            'dashboard.view',
-            'shipments.view', 'shipments.create', 'shipments.update', 'shipments.export',
-            'monitoring.view',
-            'companies.view', 'companies.create', 'companies.update',
-            'vehicles.view', 'vehicles.update',
-            'reports.view', 'reports.export',
-        ]);
+        // Staff: bawaan hanya diisi sekali. Setelah itu diatur lewat halaman Role & Akses.
+        $staff = Role::findOrCreate('staff', 'web');
+        if ($staff->wasRecentlyCreated) {
+            $staff->syncPermissions([
+                'dashboard.view',
+                'shipments.view', 'shipments.create', 'shipments.update', 'shipments.export',
+                'monitoring.view',
+                'companies.view', 'companies.create', 'companies.update',
+                'vehicles.view', 'vehicles.update',
+                'reports.view', 'reports.export',
+            ]);
+        }
 
-        Role::findOrCreate('driver', 'web')->syncPermissions([$driverApp]);
+        Role::findOrCreate('driver', 'web')->syncPermissions([PermissionCatalog::DRIVER_APP]);
     }
 }

@@ -26,11 +26,11 @@
 @endphp
 
 <div wire:ignore>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+    <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
     <div id="{{ $mapId }}" style="height: 400px; width: 100%; border-radius: 12px; z-index: 0;"></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
 <script>
     (function () {
         var el = document.getElementById(@js($mapId));
