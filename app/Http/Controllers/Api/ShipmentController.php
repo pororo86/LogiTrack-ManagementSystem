@@ -78,6 +78,37 @@ class ShipmentController extends Controller
         ], $shipment ? 'Pengiriman aktif' : 'Tidak ada pengiriman aktif');
     }
 
+        /** Pengiriman buatan admin yang belum diambil driver mana pun. */
+    public function available(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search', ''));
+
+        $query = Shipment::query()
+            ->where('status', ShipmentStatus::Draft->value)
+            ->whereNull('driver_id')
+            ->whereHas('destinations')
+            ->with('destinations')
+            ->latest()
+            ->latest('id');
+
+        if ($search !== '') {
+            $term = '%'.mb_strtolower(addcslashes($search, '%_\\')).'%';
+
+            $query->where(fn ($q) => $q
+                ->whereRaw('LOWER(shipment_number) LIKE ?', [$term])
+                ->orWhereHas('destinations', fn ($d) => $d->whereRaw('LOWER(company_name) LIKE ?', [$term])));
+        }
+
+        $hasActive = Shipment::where('driver_id', $request->user()->driver->id)
+            ->whereNotIn('status', self::FINAL)
+            ->exists();
+
+        return ApiResponse::success([
+            'items' => ShipmentResource::collection($query->limit(50)->get())->resolve(),
+            'has_active' => $hasActive,
+        ], 'Pengiriman yang tersedia');
+    }
+
     public function show(Shipment $shipment): JsonResponse
     {
         Gate::authorize('view', $shipment);

@@ -11,4 +11,5 @@ class FleetMapWidget extends Widget
     protected int|string|array $columnSpan = 'full';
 
     protected static ?int $sort = 2;
+    protected static bool $isLazy = false;
 }

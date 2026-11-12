@@ -33,6 +33,7 @@ Route::middleware(['auth:sanctum', 'abilities:driver', 'driver', 'throttle:api']
     Route::get('/reports/summary', [ReportController::class, 'summary']);
 
     Route::get('/shipments/active', [ShipmentController::class, 'active']);
+    Route::get('/shipments/available', [ShipmentController::class, 'available']);
     Route::post('/shipments/claim', [ShipmentController::class, 'claim']);
     Route::get('/shipments', [ShipmentController::class, 'index']);
     Route::post('/shipments', [ShipmentController::class, 'store']);
