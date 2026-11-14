@@ -84,16 +84,24 @@ class ViewShipment extends ViewRecord
                         ->maxLength(500),
                 ])
                 ->action(function (array $data, Shipment $record): void {
-                    app(ShipmentService::class)->cancel(
-                        $record,
-                        $this->currentUser(),
-                        FailureCategory::from($data['failure_category']),
-                        $data['reason'],
-                    );
-                    $record->refresh();
+    $failureCategory = $data['failure_category'] instanceof FailureCategory
+        ? $data['failure_category']
+        : FailureCategory::from($data['failure_category']);
 
-                    Notification::make()->title('Pengiriman dibatalkan')->success()->send();
-                }),
+    app(ShipmentService::class)->cancel(
+        $record,
+        $this->currentUser(),
+        $failureCategory,
+        $data['reason'],
+    );
+
+    $record->refresh();
+
+    Notification::make()
+        ->title('Pengiriman dibatalkan')
+        ->success()
+        ->send();
+}),
         ];
     }
 }
