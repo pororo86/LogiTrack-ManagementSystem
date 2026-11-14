@@ -24,6 +24,10 @@
                 <x-filament::badge :color="$v->gps_valid ? 'success' : 'danger'">
                     GPS {{ $v->gps_valid ? 'valid' : 'tidak valid' }}
                 </x-filament::badge>
+                                @php $delay = abs($v->received_at->diffInMinutes($v->captured_at)); @endphp
+                @if ($delay >= 3)
+                    <x-filament::badge color="warning">Dikirim terlambat {{ round($delay) }} menit</x-filament::badge>
+                @endif
                 <a href="https://www.google.com/maps?q={{ $v->latitude }},{{ $v->longitude }}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">
                     {{ number_format($v->latitude, 6) }}, {{ number_format($v->longitude, 6) }}
                 </a>

@@ -36,6 +36,8 @@ class StoreValidationRequest extends FormRequest
                 'file', 'image', 'mimes:jpg,jpeg,png',
                 'max:'.config('logitrack.photo.max_kb'),
             ],
+            'client_uuid' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9\-]+$/'],
+            'queued' => ['nullable', 'boolean'],
         ];
     }
 

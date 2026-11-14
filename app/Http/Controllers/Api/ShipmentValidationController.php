@@ -27,11 +27,14 @@ class ShipmentValidationController extends Controller
             $request->file('photo'),
         );
 
+        // Kiriman ulang dari antrean offline: sudah tercatat, tidak diproses lagi.
+        $replay = ! $validation->wasRecentlyCreated;
+
         $shipment->refresh()->load(ShipmentService::DETAIL);
 
         return ApiResponse::success([
             'validation' => (new ValidationResource($validation))->resolve(),
             'shipment' => (new ShipmentResource($shipment))->resolve(),
-        ], 'Validasi berhasil disimpan', 201);
+        ], $replay ? 'Validasi sudah tercatat sebelumnya' : 'Validasi berhasil disimpan', $replay ? 200 : 201);
     }
 }

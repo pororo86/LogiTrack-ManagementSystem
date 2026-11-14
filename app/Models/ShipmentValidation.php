@@ -13,7 +13,7 @@ class ShipmentValidation extends Model
         'shipment_id', 'destination_id', 'driver_id', 'validation_type',
         'latitude', 'longitude', 'accuracy', 'distance_from_destination',
         'validation_radius', 'gps_valid', 'captured_at', 'received_at',
-        'status_before', 'status_after', 'remarks',
+        'status_before', 'status_after', 'remarks', 'client_uuid',
     ];
 
     protected function casts(): array

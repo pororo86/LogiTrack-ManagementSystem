@@ -42,9 +42,16 @@ class ShipmentValidationService
         $lat = (float) $data['latitude'];
         $lng = (float) $data['longitude'];
         $accuracy = (float) $data['accuracy'];
+        $clientUuid = filled($data['client_uuid'] ?? null) ? (string) $data['client_uuid'] : null;
+        $queued = filter_var($data['queued'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        // Kiriman ulang dari antrean offline: jangan diproses dua kali.
+        if ($clientUuid !== null && ($existing = $this->findReplay($shipment, $driver->id, $clientUuid))) {
+            return $existing;
+        }
 
         // Pemeriksaan murah dulu (tanpa database).
-        $this->assertTimestamp($captured, $received, $shipment, $type);
+        $this->assertTimestamp($captured, $received, $shipment, $type, $queued);
         $this->assertAccuracy($accuracy, $shipment, $type);
 
         if ($photo === null && $type->photoRequired()) {
@@ -55,13 +62,17 @@ class ShipmentValidationService
         $stored = null;
 
         try {
-            $validation = DB::transaction(function () use (
+                $validation = DB::transaction(function () use (
                 $shipment, $user, $driver, $data, $type, $received, $captured,
-                $lat, $lng, $accuracy, $photo, $meta, &$stored
+                $lat, $lng, $accuracy, $photo, $meta, $clientUuid, &$stored
             ) {
                 // Kunci baris: dua kiriman bersamaan tidak bisa sama-sama lolos.
                 $locked = Shipment::whereKey($shipment->id)->lockForUpdate()->firstOrFail();
                 $statusBefore = $locked->status;
+                                // Permintaan kembar yang tiba bersamaan: yang kedua hanya mengembalikan hasil pertama.
+                if ($clientUuid !== null && ($replay = $this->findReplay($locked, $driver->id, $clientUuid))) {
+                    return $replay;
+                }
 
                 [$destination, $steps, $skipPending] = $this->plan($type, $locked, $data['next_step'] ?? null);
                 $target = $this->resolveTarget($type, $locked, $destination);
@@ -110,6 +121,7 @@ class ShipmentValidationService
                     'status_before' => $statusBefore->value,
                     'status_after' => $steps[array_key_last($steps)]->value,
                     'remarks' => $data['remarks'] ?? null,
+                    'client_uuid' => $clientUuid,
                 ]);
 
                 if ($stored !== null) {
@@ -168,13 +180,15 @@ class ShipmentValidationService
             throw $e;
         }
 
-        Log::info('validation.submitted', [
-            'validation_id' => $validation->id, 'shipment_id' => $shipment->id, 'driver_id' => $driver->id,
-            'type' => $type->value, 'gps_valid' => $validation->gps_valid,
-            'distance' => $validation->distance_from_destination, 'status_after' => $validation->status_after,
-        ]);
-        if ($stored !== null) {
-            Log::info('photo.uploaded', ['validation_id' => $validation->id, 'bytes' => $meta['size']]);
+                if ($validation->wasRecentlyCreated) {
+            Log::info('validation.submitted', [
+                'validation_id' => $validation->id, 'shipment_id' => $shipment->id, 'driver_id' => $driver->id,
+                'type' => $type->value, 'gps_valid' => $validation->gps_valid, 'queued' => $queued,
+                'distance' => $validation->distance_from_destination, 'status_after' => $validation->status_after,
+            ]);
+            if ($stored !== null) {
+                Log::info('photo.uploaded', ['validation_id' => $validation->id, 'bytes' => $meta['size']]);
+            }
         }
 
         return $validation->load('photos');
@@ -209,7 +223,9 @@ class ShipmentValidationService
     {
         return DB::transaction(function () use ($shipment, $user) {
             $locked = Shipment::whereKey($shipment->id)->lockForUpdate()->firstOrFail();
-
+                        if ($locked->status === ShipmentStatus::Completed) {
+                return $locked->load(ShipmentService::DETAIL);
+            }
             $this->requireFrom($locked, [ShipmentStatus::Unloaded]);
             $this->move($locked, ShipmentStatus::Completed, $user->id, 'Selesai tanpa kembali ke warehouse');
 
@@ -219,6 +235,13 @@ class ShipmentValidationService
         });
     }
 
+        private function findReplay(Shipment $shipment, int $driverId, string $clientUuid): ?ShipmentValidation
+    {
+        return ShipmentValidation::where('client_uuid', $clientUuid)
+            ->where('shipment_id', $shipment->id)
+            ->where('driver_id', $driverId)
+            ->first();
+    }
     // ------------------------------------------------------------ rencana per tahap
 
     /**
@@ -412,9 +435,10 @@ class ShipmentValidationService
         };
     }
 
-    private function assertTimestamp(Carbon $captured, Carbon $received, Shipment $shipment, ValidationType $type): void
+    private function assertTimestamp(Carbon $captured, Carbon $received, Shipment $shipment, ValidationType $type, bool $queued = false): void
     {
-        $maxAge = (int) config('logitrack.gps.max_age_seconds');
+        // Bukti dari antrean offline boleh lebih tua, dengan batas sendiri.
+        $maxAge = (int) config($queued ? 'logitrack.gps.max_age_queued_seconds' : 'logitrack.gps.max_age_seconds');
 
         if ($captured->greaterThan($received->copy()->addSeconds(60))) {
             Log::warning('validation.timestamp_failed', [
@@ -431,11 +455,15 @@ class ShipmentValidationService
         if ($captured->lessThan($received->copy()->subSeconds($maxAge))) {
             Log::warning('validation.timestamp_failed', [
                 'shipment_id' => $shipment->id, 'type' => $type->value, 'reason' => 'too_old',
-                'captured_at' => $captured->toIso8601String(),
+                'captured_at' => $captured->toIso8601String(), 'queued' => $queued,
             ]);
 
+            $limit = $maxAge >= 3600
+                ? sprintf('%d jam', (int) ceil($maxAge / 3600))
+                : sprintf('%d menit', (int) ceil($maxAge / 60));
+
             throw ShipmentRuleException::rejected(
-                sprintf('Foto dan lokasi sudah terlalu lama (lebih dari %d menit). Ambil ulang.', (int) ceil($maxAge / 60)),
+                "Foto dan lokasi sudah terlalu lama (lebih dari {$limit}). Ambil ulang.",
                 'timestamp_too_old',
                 ['max_age_seconds' => $maxAge],
             );

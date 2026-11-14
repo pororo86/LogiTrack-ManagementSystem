@@ -7,6 +7,7 @@ return [
         'radius' => (int) env('GPS_VALIDATION_RADIUS', 150),     // meter
         'max_accuracy' => (int) env('MAX_GPS_ACCURACY', 100),    // meter
         'max_age_seconds' => (int) env('GPS_MAX_AGE_SECONDS', 900),
+        'max_age_queued_seconds' => (int) env('GPS_MAX_AGE_QUEUED_SECONDS', 21600),   // 6 jam, untuk antrean offline
     ],
 
     'location_interval_seconds' => (int) env('LOCATION_INTERVAL_SECONDS', 10),
