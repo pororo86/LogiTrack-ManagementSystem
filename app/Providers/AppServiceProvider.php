@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -37,5 +41,14 @@ class AppServiceProvider extends ServiceProvider
         if (class_exists(\Filament\Support\Facades\FilamentTimezone::class)) {
             \Filament\Support\Facades\FilamentTimezone::set('Asia/Jakarta');
         }
+
+                // /up dipakai penyeimbang beban (Nginx) dan pemantau server: gagal bila DB atau Redis mati.
+        Event::listen(DiagnosingHealth::class, function () {
+            DB::select('select 1');
+
+            if (config('cache.default') === 'redis') {
+                Redis::connection('cache')->ping();
+            }
+        });
     }
 }
