@@ -41,7 +41,7 @@
                 <div style="margin-top: .5rem; display: flex; gap: .5rem; flex-wrap: wrap;">
                     @foreach ($v->photos as $photo)
                         <a href="{{ route('media.validation-photo', $photo) }}" target="_blank" rel="noopener noreferrer">
-                            <img src="{{ route('media.validation-photo', $photo) }}" alt="Foto {{ $v->validation_type->label() }}"
+                            <img src="{{ route('media.validation-photo.thumb', $photo) }}" alt="Foto {{ $v->validation_type->label() }}"
                                  loading="lazy" style="width: 160px; height: 120px; object-fit: cover; border-radius: 8px;">
                         </a>
                     @endforeach

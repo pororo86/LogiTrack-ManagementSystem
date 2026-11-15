@@ -13,6 +13,8 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
+use App\Services\ReportExportService;
+use Filament\Notifications\Notification;
 
 class Reports extends Page
 {
@@ -44,12 +46,40 @@ class Reports extends Page
         return 'Analisis performa pengiriman dan produktivitas armada';
     }
 
-    protected function getHeaderActions(): array
+        protected function getHeaderActions(): array
     {
         return [
+            Action::make('queueExport')
+                ->label('Buat Laporan')
+                ->icon('heroicon-o-document-arrow-down')
+                ->tooltip('Dibuat di latar belakang. Anda diberi tahu lewat ikon lonceng saat selesai.')
+                ->visible(fn (): bool => self::can('reports.export'))
+                ->action(function (): void {
+                    /** @var User $user */
+                    $user = Auth::user();
+                    $export = app(ReportExportService::class)->request($user, $this->month);
+
+                    if ($export->status === 'failed') {
+                        Notification::make()
+                            ->title('Laporan tidak dapat dibuat')
+                            ->body((string) $export->error)
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Laporan sedang dibuat')
+                        ->body('Anda akan menerima notifikasi (ikon lonceng) saat laporan siap diunduh.')
+                        ->success()
+                        ->send();
+                }),
+
             Action::make('export')
-                ->label('Export Laporan')
+                ->label('Unduh Cepat (CSV)')
                 ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
                 ->url(fn (): string => route('reports.export', ['month' => Period::month($this->month)->ym]))
                 ->visible(fn (): bool => self::can('reports.export')),
         ];

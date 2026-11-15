@@ -61,7 +61,7 @@ class ShipmentService
 
             return $shipment;
         });
-
+        ShipmentNotifier::assigned($shipment);
         Log::info('shipment.created', ['shipment' => $shipment->shipment_number, 'driver_id' => $driver->id]);
 
         return $shipment->load(self::DETAIL);
@@ -72,7 +72,9 @@ class ShipmentService
     {
         $driver = $user->driver;
 
-        $shipment = DB::transaction(function () use ($driver, $user, $number, $vehicleId) {
+                $claimed = false;
+
+        $shipment = DB::transaction(function () use ($driver, $user, $number, $vehicleId, &$claimed) {
             $shipment = Shipment::whereRaw('LOWER(shipment_number) = ?', [mb_strtolower(trim($number))])
                 ->lockForUpdate()
                 ->first();
@@ -110,9 +112,13 @@ class ShipmentService
 
             $this->recordStatus($shipment, ShipmentStatus::Draft, ShipmentStatus::Assigned, $user->id, 'Diambil driver');
             $this->audit($user->id, 'shipment.claimed', $shipment);
-
+            $claimed = true;
             return $shipment;
         });
+
+        if ($claimed) {
+            ShipmentNotifier::assigned($shipment);
+        }
 
         Log::info('shipment.claimed', ['shipment' => $shipment->shipment_number, 'driver_id' => $driver->id]);
 

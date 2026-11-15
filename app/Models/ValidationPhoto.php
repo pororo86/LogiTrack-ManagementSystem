@@ -9,12 +9,15 @@ class ValidationPhoto extends Model
 {
     protected $fillable = [
         'validation_id', 'disk', 'file_path', 'original_name', 'mime_type',
-        'file_size', 'width', 'height', 'exif_data',
+        'file_size', 'width', 'height', 'exif_data', 'thumbnail_path', 'processed_at',
     ];
 
     protected function casts(): array
     {
-        return ['exif_data' => 'array'];
+        return [
+            'exif_data' => 'array',
+            'processed_at' => 'datetime',
+        ];
     }
 
     public function validation(): BelongsTo

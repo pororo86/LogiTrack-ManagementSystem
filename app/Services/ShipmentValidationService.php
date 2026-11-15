@@ -13,6 +13,8 @@ use App\Models\ShipmentDestination;
 use App\Models\ShipmentStatusHistory;
 use App\Models\ShipmentValidation;
 use App\Models\User;
+use App\Jobs\ProcessShipmentPhoto;
+use App\Support\Background;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -181,6 +183,7 @@ class ShipmentValidationService
         }
 
                 if ($validation->wasRecentlyCreated) {
+            $this->afterValidation($validation, $shipment, $type);
             Log::info('validation.submitted', [
                 'validation_id' => $validation->id, 'shipment_id' => $shipment->id, 'driver_id' => $driver->id,
                 'type' => $type->value, 'gps_valid' => $validation->gps_valid, 'queued' => $queued,
@@ -219,20 +222,52 @@ class ShipmentValidationService
     }
 
     /** unloaded -> completed (selesai tanpa kembali ke warehouse). */
+        /** unloaded -> completed (selesai tanpa kembali ke warehouse). */
     public function complete(Shipment $shipment, User $user): Shipment
     {
-        return DB::transaction(function () use ($shipment, $user) {
+        $newlyCompleted = false;
+
+        $result = DB::transaction(function () use ($shipment, $user, &$newlyCompleted) {
             $locked = Shipment::whereKey($shipment->id)->lockForUpdate()->firstOrFail();
-                        if ($locked->status === ShipmentStatus::Completed) {
+
+            // Idempotent: permintaan ulang dari antrean offline tidak menjadi galat.
+            if ($locked->status === ShipmentStatus::Completed) {
                 return $locked->load(ShipmentService::DETAIL);
             }
+
             $this->requireFrom($locked, [ShipmentStatus::Unloaded]);
             $this->move($locked, ShipmentStatus::Completed, $user->id, 'Selesai tanpa kembali ke warehouse');
+            $newlyCompleted = true;
 
             Log::info('shipment.completed', ['shipment_id' => $locked->id]);
 
             return $locked->load(ShipmentService::DETAIL);
         });
+
+        if ($newlyCompleted) {
+            ShipmentNotifier::completed($result);
+        }
+
+        return $result;
+    }
+
+        /**
+     * Pekerjaan latar belakang setelah bukti tersimpan. Dijalankan di luar transaksi,
+     * dan kegagalan antrean tidak membatalkan validasi.
+     */
+    private function afterValidation(ShipmentValidation $validation, Shipment $shipment, ValidationType $type): void
+    {
+        foreach ($validation->photos as $photo) {
+            Background::dispatch('photo.process', fn () => ProcessShipmentPhoto::dispatch($photo));
+        }
+
+        if ($type === ValidationType::Arrived) {
+            ShipmentNotifier::arrived($shipment, $validation->destination?->company_name);
+        }
+
+        if ($validation->status_after === ShipmentStatus::Completed->value) {
+            ShipmentNotifier::completed($shipment);
+        }
     }
 
         private function findReplay(Shipment $shipment, int $driverId, string $clientUuid): ?ShipmentValidation

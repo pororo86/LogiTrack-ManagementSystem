@@ -24,4 +24,8 @@ return [
         'disk' => env('PHOTO_DISK', 'local'),
         'max_kb' => (int) env('PHOTO_MAX_KB', 2048),
     ],
+
+    'report' => [
+        'disk' => env('REPORT_DISK', 'local'),
+    ],
 ];
