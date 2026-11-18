@@ -83,7 +83,10 @@ class FleetService
                 'shipment_url' => $shipment
                     ? ShipmentResource::getUrl('view', ['record' => $shipment->id], isAbsolute: false, panel: 'admin')
                     : null,
-                'destination' => $current,
+                'destination' => $current?->company_name,
+                'destination_lat' => $current?->latitude,
+                'destination_lng' => $current?->longitude,
+                'heading' => $pos['heading'] ?? null,
                 'eta' => $shipment?->eta_at
                     ? $shipment->eta_at->copy()->timezone('Asia/Jakarta')->format('H:i').' WIB'
                     : null,
@@ -110,7 +113,7 @@ class FleetService
         ];
     }
 
-    /** @return array{0: ?string, 1: ?int} nama tujuan aktif dan persen selesai */
+       /** @return array{0: ?\App\Models\ShipmentDestination, 1: ?int} tujuan aktif dan persen selesai */
     private function progressOf(?Shipment $shipment): array
     {
         if ($shipment === null || $shipment->destinations->isEmpty()) {
@@ -122,6 +125,6 @@ class FleetService
         $done = $shipment->destinations->filter(fn ($d) => in_array($d->status, $closed, true))->count();
         $current = $shipment->destinations->first(fn ($d) => ! in_array($d->status, $closed, true));
 
-        return [$current?->company_name, (int) round($done / $total * 100)];
+        return [$current, (int) round($done / $total * 100)];
     }
 }

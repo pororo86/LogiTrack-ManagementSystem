@@ -129,6 +129,33 @@
             });
         }
 
+                /** Tautan Street View: gratis, tanpa kunci API (Google Maps URLs), dibuka di tab baru. */
+        function svUrl(lat, lng, heading) {
+            if (lat === null || lat === undefined || lng === null || lng === undefined) { return null; }
+            lat = Number(lat); lng = Number(lng);
+            if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) { return null; }
+
+            var u = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' +
+                encodeURIComponent(lat.toFixed(6) + ',' + lng.toFixed(6));
+
+            var hd = Number(heading);
+            if (heading !== null && heading !== undefined && isFinite(hd) && hd >= 0) {
+                u += '&heading=' + (Math.round(hd) % 360);
+            }
+            return u;
+        }
+
+        function streetViewRow(it) {
+            var kids = [];
+            var here = svUrl(it.lat, it.lng, it.heading);
+            var dest = svUrl(it.destination_lat, it.destination_lng, null);
+
+            if (here) { kids.push(h('a', { href: here, text: 'Street View posisi driver', target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:underline;' })); }
+            if (dest) { kids.push(h('a', { href: dest, text: 'Street View tujuan', target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:underline;' })); }
+
+            return kids.length ? h('div', { style: 'display:flex; gap:.9rem; flex-wrap:wrap; margin-top:.4rem; font-size:.8rem;' }, kids) : null;
+        }
+
         function popupNode(it) {
             var speed = it.speed_kmh !== null ? it.speed_kmh + ' km/j' : 'Kecepatan: -';
             var acc = it.accuracy !== null ? ' · ±' + Math.round(it.accuracy) + ' m' : '';
@@ -137,7 +164,9 @@
                 h('div', { text: it.state_label + (it.stale ? ' (tidak ada kabar)' : '') }),
                 it.shipment_number ? h('div', { text: it.shipment_number }) : null,
                 h('div', { text: speed + acc }),
-                h('div', { text: agoText(it), style: 'opacity:.7; font-size:.8rem;' })
+                h('div', { text: agoText(it), style: 'opacity:.7; font-size:.8rem;' }),
+                h('div', { text: agoText(it), style: 'opacity:.7; font-size:.8rem;' }),
+                streetViewRow(it)
             ]);
         }
 
@@ -236,6 +265,8 @@
             box.appendChild(row('Estimasi Tiba', h('span', { text: it.eta || '-' })));
             box.appendChild(row('Kecepatan', h('span', { text: it.speed_kmh !== null ? it.speed_kmh + ' km/j' : '-' })));
             box.appendChild(row('Update terakhir', h('span', { text: agoText(it) })));
+            var sv = streetViewRow(it);
+            if (sv) { box.appendChild(sv); }
 
             if (it.progress !== null) {
                 var bar = h('div', { style: 'height:.5rem; border-radius:9999px; background:rgba(128,128,128,.25); overflow:hidden; margin-top:.35rem;' }, [
@@ -323,6 +354,7 @@
             it.speed_kmh = p.speed_kmh;
             it.accuracy = p.accuracy;
             it.recorded_at = p.recorded_at;
+            it.heading = p.heading;
             it.stale = false;
 
             ensureMarker(it);

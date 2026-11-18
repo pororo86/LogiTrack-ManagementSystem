@@ -21,6 +21,8 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use App\Support\MapLinks;
+use Filament\Actions\Action;
 
 class CompanyResource extends Resource
 {
@@ -145,6 +147,13 @@ class CompanyResource extends Resource
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make(),
+                    Action::make('streetView')
+                    ->label('Street View')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->url(fn (Company $record): ?string => MapLinks::streetView($record->latitude, $record->longitude))
+                    ->openUrlInNewTab()
+                    ->visible(fn (Company $record): bool => $record->hasCoordinates()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -162,3 +171,5 @@ class CompanyResource extends Resource
         ];
     }
 }
+
+

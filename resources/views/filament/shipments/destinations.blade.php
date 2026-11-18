@@ -1,6 +1,6 @@
 @php
     $shipment = $getRecord();
-    $shipment->loadMissing('destinations');
+    $shipment->loadMissing(['destinations', 'warehouse']);
     $fmt = fn ($t) => $t?->copy()->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M, H:i') ?? '-';
 @endphp
 
@@ -32,8 +32,10 @@
                     <td style="padding: .5rem;">{{ $fmt($d->completed_at) }}</td>
                     <td style="padding: .5rem;">{{ $d->validation_radius }} m</td>
                     <td style="padding: .5rem;">
-                        <a href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint={{ $d->latitude }},{{ $d->longitude }}"
-                           target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Lihat Street View</a>
+                                                @php $sv = \App\Support\MapLinks::streetView($d->latitude, $d->longitude); @endphp
+                        @if ($sv)
+                            <a href="{{ $sv }}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Lihat Street View</a>
+                        @endif
                     </td>
                 </tr>
             @empty
@@ -41,4 +43,10 @@
             @endforelse
         </tbody>
     </table>
+        @if ($shipment->warehouse && ($whLink = \App\Support\MapLinks::streetView($shipment->warehouse->latitude, $shipment->warehouse->longitude)))
+        <div style="margin-top: .75rem; font-size: .85rem;">
+            Warehouse: <strong>{{ $shipment->warehouse->name }}</strong> &middot;
+            <a href="{{ $whLink }}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Street View warehouse</a>
+        </div>
+    @endif
 </div>

@@ -28,9 +28,16 @@
                 @if ($delay >= 3)
                     <x-filament::badge color="warning">Dikirim terlambat {{ round($delay) }} menit</x-filament::badge>
                 @endif
-                <a href="https://www.google.com/maps?q={{ $v->latitude }},{{ $v->longitude }}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">
-                    {{ number_format($v->latitude, 6) }}, {{ number_format($v->longitude, 6) }}
-                </a>
+                @php $pinLink = \App\Support\MapLinks::pin($v->latitude, $v->longitude); @endphp
+                @if ($pinLink)
+                    <a href="{{ $pinLink }}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">
+                        {{ number_format($v->latitude, 6) }}, {{ number_format($v->longitude, 6) }}
+                    </a>
+                @endif
+                @php $streetViewLink = \App\Support\MapLinks::streetView($v->latitude, $v->longitude); @endphp
+                @if ($streetViewLink)
+                    <a href="{{ $streetViewLink }}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Street View lokasi bukti</a>
+                @endif
                 <span>Akurasi &plusmn;{{ round($v->accuracy) }} m</span>
                 @if ($v->distance_from_destination !== null)
                     <span>Jarak {{ round($v->distance_from_destination) }} m (radius {{ $v->validation_radius }} m)</span>
