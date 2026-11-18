@@ -21,6 +21,7 @@ class ReportExportService
         $running = ReportExport::where('user_id', $user->id)
             ->where('month', $ym)
             ->whereIn('status', ['pending', 'processing'])
+            ->where('created_at', '>=', now()->subMinutes(30))   // yang lebih lama dianggap macet
             ->latest('id')
             ->first();
 

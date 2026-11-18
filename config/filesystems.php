@@ -60,6 +60,15 @@ return [
             'report' => false,
         ],
 
+                // Disk bersama antar instance Laravel pada satu server:
+        // folder di LUAR direktori rilis, dipakai kedua instance.
+        'shared' => [
+            'driver' => 'local',
+            'root' => env('SHARED_STORAGE_PATH', storage_path('app/shared')),
+            'throw' => true,   // kegagalan menulis menjadi galat, bukan diam-diam false
+            'report' => false,
+        ],
+
     ],
 
     /*
