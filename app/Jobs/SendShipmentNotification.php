@@ -98,4 +98,10 @@ class SendShipmentNotification implements ShouldQueue
             default => null,
         };
     }
+
+        /** @return string[] */
+    public function tags(): array
+    {
+        return ['shipment:'.$this->shipmentId, 'event:'.$this->event];
+    }
 }

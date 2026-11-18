@@ -122,4 +122,10 @@ class GenerateShipmentReport implements ShouldQueue
 
         $notification->sendToDatabase($user);
     }
+
+        /** @return string[] */
+    public function tags(): array
+    {
+        return ['report', 'month:'.$this->export->month];
+    }
 }
