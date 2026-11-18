@@ -1,9 +1,11 @@
 @php
     $uid = 'fleetmap';
-    $interval = max(5, (int) config('logitrack.location_interval_seconds')) * 1000;
     $withList = $withList ?? false;
     $height = $height ?? 440;
+    $fallbackMs = max(5, (int) config('logitrack.location_interval_seconds')) * 1000;
 @endphp
+
+@include('filament.partials.realtime')
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 
@@ -11,7 +13,10 @@
     <div style="flex:2 1 420px; min-width:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; margin-bottom:.5rem;">
             <div id="{{ $uid }}-legend" style="display:flex; gap:.9rem; flex-wrap:wrap; font-size:.8rem;"></div>
-            <span id="{{ $uid }}-live" style="font-size:.75rem; padding:.15rem .6rem; border-radius:9999px; background:rgba(128,128,128,.15);">Menunggu skrip...</span>
+            <div style="display:flex; gap:.4rem; flex-wrap:wrap;">
+                <span id="{{ $uid }}-rt" style="font-size:.75rem; padding:.15rem .6rem; border-radius:9999px; background:rgba(128,128,128,.15);">Realtime: menunggu...</span>
+                <span id="{{ $uid }}-live" style="font-size:.75rem; padding:.15rem .6rem; border-radius:9999px; background:rgba(128,128,128,.15);">Menunggu skrip...</span>
+            </div>
         </div>
         <div id="{{ $uid }}-map" style="height:{{ $height }}px; width:100%; border-radius:12px; z-index:0;"></div>
     </div>
@@ -32,14 +37,17 @@
     var uid = @js($uid);
     var url = @js(route('monitoring.fleet', [], false));
     var withList = @js($withList);
-    var every = @js($interval);
+    var fallbackMs = @js($fallbackMs);
+    var connectedMs = 30000;
 
-    function status(text, color) {
-        var el = document.getElementById(uid + '-live');
+    function badge(id, text, color) {
+        var el = document.getElementById(uid + '-' + id);
         if (!el) { return; }
         el.textContent = text;
         el.style.color = color || '';
     }
+
+    function status(text, color) { badge('live', text, color); }
 
     try {
         status('Skrip berjalan...');
@@ -89,7 +97,24 @@
         var selected = null;
         var fitted = false;
         var query = '';
-        var timer = null;
+
+        var RT = window.LogiTrackRealtime || null;
+        var rtState = 'connecting';
+        var pollTimer = null;
+        var refreshTimer = null;
+        var fetching = false;
+        var again = false;
+
+        /** "5 detik lalu", dihitung di browser dari waktu titik terakhir. */
+        function agoText(it) {
+            if (!it.recorded_at) { return it.updated_label || 'Belum ada lokasi'; }
+
+            var s = Math.max(0, Math.round((Date.now() - Date.parse(it.recorded_at)) / 1000));
+            if (s < 5) { return 'baru saja'; }
+            if (s < 60) { return s + ' detik lalu'; }
+            if (s < 3600) { return Math.round(s / 60) + ' menit lalu'; }
+            return Math.round(s / 3600) + ' jam lalu';
+        }
 
         function icon(it) {
             var dot = '<div style="width:26px;height:26px;border-radius:50%;background:' + (COLORS[it.state] || '#6b7280') +
@@ -112,8 +137,29 @@
                 h('div', { text: it.state_label + (it.stale ? ' (tidak ada kabar)' : '') }),
                 it.shipment_number ? h('div', { text: it.shipment_number }) : null,
                 h('div', { text: speed + acc }),
-                h('div', { text: it.updated_label || 'Belum ada lokasi', style: 'opacity:.7; font-size:.8rem;' })
+                h('div', { text: agoText(it), style: 'opacity:.7; font-size:.8rem;' })
             ]);
+        }
+
+        function fitOnce() {
+            if (fitted) { return; }
+            var pts = Object.keys(markers).map(function (k) { return markers[k].getLatLng(); });
+            if (pts.length) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); fitted = true; }
+        }
+
+        function ensureMarker(it) {
+            if (it.lat === null || it.lng === null) { return; }
+            var ll = [it.lat, it.lng];
+
+            if (markers[it.id]) {
+                markers[it.id].setLatLng(ll);
+                markers[it.id].setIcon(icon(it));
+                markers[it.id].setPopupContent(popupNode(it));
+            } else {
+                markers[it.id] = L.marker(ll, { icon: icon(it) }).addTo(map).bindPopup(popupNode(it));
+                markers[it.id].on('click', function () { select(it.id, false); });
+                fitOnce();
+            }
         }
 
         function select(id, pan) {
@@ -189,7 +235,7 @@
             box.appendChild(row('Tujuan', h('span', { text: it.destination || '-' })));
             box.appendChild(row('Estimasi Tiba', h('span', { text: it.eta || '-' })));
             box.appendChild(row('Kecepatan', h('span', { text: it.speed_kmh !== null ? it.speed_kmh + ' km/j' : '-' })));
-            box.appendChild(row('Update terakhir', h('span', { text: it.updated_label || 'Belum ada lokasi' })));
+            box.appendChild(row('Update terakhir', h('span', { text: agoText(it) })));
 
             if (it.progress !== null) {
                 var bar = h('div', { style: 'height:.5rem; border-radius:9999px; background:rgba(128,128,128,.25); overflow:hidden; margin-top:.35rem;' }, [
@@ -200,6 +246,7 @@
             }
         }
 
+        /** Data lengkap dari server (nama, status, tujuan, progres). */
         function render(data) {
             var seen = {};
             items = {};
@@ -209,39 +256,78 @@
                 items[it.id] = it;
                 if (it.lat === null || it.lng === null) { return; }
                 seen[it.id] = true;
-                var ll = [it.lat, it.lng];
-
-                if (markers[it.id]) {
-                    markers[it.id].setLatLng(ll);
-                    markers[it.id].setIcon(icon(it));
-                    markers[it.id].setPopupContent(popupNode(it));
-                } else {
-                    markers[it.id] = L.marker(ll, { icon: icon(it) }).addTo(map).bindPopup(popupNode(it));
-                    markers[it.id].on('click', function () { select(it.id, false); });
-                }
+                ensureMarker(it);
             });
 
             Object.keys(markers).forEach(function (id) {
                 if (!seen[id]) { map.removeLayer(markers[id]); delete markers[id]; }
             });
 
-            if (!fitted) {
-                var pts = Object.keys(markers).map(function (k) { return markers[k].getLatLng(); });
-                if (pts.length) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); fitted = true; }
-            }
-
+            fitOnce();
             renderList();
             renderDetail();
         }
 
-        function tick() {
-            if (!document.body.contains(mapEl)) { clearInterval(timer); return; }
-            if (document.hidden) { return; }
+        function schedule() {
+            clearTimeout(pollTimer);
+            pollTimer = setTimeout(tick, rtState === 'connected' ? connectedMs : fallbackMs);
+        }
 
+        function tick() {
+            clearTimeout(pollTimer);
+            if (!document.body.contains(mapEl)) { return; }
+
+            if (fetching) { again = true; return; }
+            if (document.hidden) { schedule(); return; }
+
+            fetching = true;
             fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
                 .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
                 .then(function (data) { render(data); status('Diperbarui ' + data.generated_at_label + ' WIB', '#16a34a'); })
-                .catch(function (e) { status('Terputus (' + e.message + '), mencoba lagi...', '#dc2626'); });
+                .catch(function (e) { status('Terputus (' + e.message + '), mencoba lagi...', '#dc2626'); })
+                .then(function () {
+                    fetching = false;
+                    if (again) { again = false; tick(); return; }
+                    schedule();
+                });
+        }
+
+        /** Banyak event berdekatan cukup satu pengambilan data. */
+        function refreshSoon() {
+            clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(tick, 400);
+        }
+
+        // ---------- realtime ----------
+
+        var RT_TEXT = {
+            connected: ['Realtime aktif', '#16a34a'],
+            connecting: ['Menyambung realtime...', ''],
+            down: ['Realtime terputus, memakai polling', '#d97706'],
+            denied: ['Realtime ditolak (tidak ada izin)', '#dc2626'],
+            missing: ['Realtime tidak tersedia (berkas pusher tidak termuat)', '#dc2626'],
+            unconfigured: ['Realtime belum dikonfigurasi', '#d97706']
+        };
+
+        function renderRt(s) {
+            var v = RT_TEXT[s] || RT_TEXT.down;
+            badge('rt', v[0], v[1]);
+        }
+
+        function onLocation(p) {
+            var it = items[p.driver_id];
+            if (!it) { refreshSoon(); return; }   // driver belum dikenal: ambil data lengkap
+
+            it.lat = p.latitude;
+            it.lng = p.longitude;
+            it.speed_kmh = p.speed_kmh;
+            it.accuracy = p.accuracy;
+            it.recorded_at = p.recorded_at;
+            it.stale = false;
+
+            ensureMarker(it);
+            renderList();
+            if (it.id === selected) { renderDetail(); }
         }
 
         if (withList) {
@@ -252,10 +338,34 @@
         }
 
         document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); } });
+
+        // Teks "x detik lalu" tetap segar walau tidak ada data baru.
+        setInterval(function () {
+            if (!document.body.contains(mapEl)) { return; }
+            renderList();
+            renderDetail();
+        }, 15000);
+
         renderDetail();
         status('Mengambil data...');
+
+        if (RT) {
+            RT.onState(function (s) {
+                var before = rtState;
+                rtState = s;
+                renderRt(s);
+                // Tersambung (kembali): ambil ulang supaya tidak ada yang terlewat selama terputus.
+                if (s === 'connected' && before !== 'connected') { refreshSoon(); }
+                schedule();
+            });
+            RT.on('fleet', 'location.updated', onLocation);
+            RT.on('fleet', 'shipment.status', function () { refreshSoon(); });
+        } else {
+            rtState = 'missing';
+            renderRt('missing');
+        }
+
         tick();
-        timer = setInterval(tick, every);
     } catch (e) {
         status('Gagal: ' + e.message, '#dc2626');
     }

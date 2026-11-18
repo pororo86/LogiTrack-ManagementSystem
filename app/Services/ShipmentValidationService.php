@@ -15,6 +15,8 @@ use App\Models\ShipmentValidation;
 use App\Models\User;
 use App\Jobs\ProcessShipmentPhoto;
 use App\Support\Background;
+use App\Events\ValidationSubmitted;
+use App\Support\Realtime;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -257,6 +259,7 @@ class ShipmentValidationService
      */
     private function afterValidation(ShipmentValidation $validation, Shipment $shipment, ValidationType $type): void
     {
+        Realtime::emit('validation', fn () => event(ValidationSubmitted::fromValidation($validation)));
         foreach ($validation->photos as $photo) {
             Background::dispatch('photo.process', fn () => ProcessShipmentPhoto::dispatch($photo));
         }

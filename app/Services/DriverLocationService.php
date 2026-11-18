@@ -7,6 +7,8 @@ use App\Exceptions\ShipmentRuleException;
 use App\Models\Driver;
 use App\Models\DriverLocation;
 use App\Models\Shipment;
+use App\Events\DriverLocationUpdated;
+use App\Support\Realtime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -95,7 +97,7 @@ class DriverLocationService
         if ($location !== null) {
             Cache::put(self::cacheKey($driver->id), $this->snapshot($location), now()->addDay());
             Log::debug('driver.location', ['driver_id' => $driver->id, 'shipment_id' => $shipment->id]);
-            // B7+: event(new DriverLocationUpdated($location)) dikirim di sini ke Reverb.
+                        Realtime::emit('location', fn () => event(DriverLocationUpdated::fromLocation($location)));
         } else {
             Log::debug('driver.location_ignored', ['driver_id' => $driver->id, 'reason' => $reason]);
         }

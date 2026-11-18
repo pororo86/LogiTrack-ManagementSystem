@@ -95,6 +95,7 @@ class FleetService
                 'updated_label' => isset($pos['recorded_at'])
                     ? Carbon::parse($pos['recorded_at'])->locale('id')->diffForHumans()
                     : null,
+                'recorded_at' => $pos['recorded_at'] ?? null,
                 'stale' => $driver->is_stale,
             ];
         }

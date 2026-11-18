@@ -28,4 +28,12 @@ return [
     'report' => [
         'disk' => env('REPORT_DISK', 'local'),
     ],
+
+        'realtime' => [
+        'enabled' => (bool) env('REALTIME_ENABLED', true),
+        // Alamat yang dipakai browser admin (bisa berbeda dari alamat server PHP ke Reverb).
+        'host' => env('REVERB_CLIENT_HOST', '127.0.0.1'),
+        'port' => (int) env('REVERB_CLIENT_PORT', 8080),
+        'scheme' => env('REVERB_CLIENT_SCHEME', 'http'),
+    ],
 ];
