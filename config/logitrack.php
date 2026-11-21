@@ -36,4 +36,14 @@ return [
         'port' => (int) env('REVERB_CLIENT_PORT', 8080),
         'scheme' => env('REVERB_CLIENT_SCHEME', 'http'),
     ],
+
+        'security' => [
+        // Hanya dikirim lewat HTTPS. Mulai kecil (300 detik), naikkan ke 31536000 setelah HTTPS stabil:
+        // browser mengingat nilainya, jadi nilai besar yang salah sulit ditarik kembali.
+        'hsts' => (bool) env('SECURITY_HSTS', false),
+        'hsts_max_age' => (int) env('SECURITY_HSTS_MAX_AGE', 300),
+
+        // report-only (hanya melaporkan di konsol browser) | enforce | off
+        'csp' => (string) env('SECURITY_CSP', 'report-only'),
+    ],
 ];

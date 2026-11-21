@@ -42,7 +42,8 @@ Route::middleware(['auth:sanctum', 'abilities:driver', 'driver', 'throttle:api']
 
     Route::get('/shipments/{shipment}/destinations', [ShipmentDestinationController::class, 'index']);
     Route::post('/shipments/{shipment}/destinations', [ShipmentDestinationController::class, 'store']);
-    Route::post('/shipments/{shipment}/validations', [ShipmentValidationController::class, 'store']);
+    Route::post('/shipments/{shipment}/validations', [ShipmentValidationController::class, 'store'])
+        ->middleware('throttle:uploads');
     Route::post('/shipments/{shipment}/start', [ShipmentFlowController::class, 'start']);
     Route::post('/shipments/{shipment}/complete', [ShipmentFlowController::class, 'complete']);
 

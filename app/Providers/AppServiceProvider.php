@@ -29,9 +29,17 @@ class AppServiceProvider extends ServiceProvider
      */
         public function boot(): void
     {
-        // 5 percobaan login per menit per kombinasi email + IP
+                // Login: 5x/menit per email+IP, dan 20x/menit per IP (mencegah mencoba banyak email dari satu sumber).
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip());
+            return [
+                Limit::perMinute(5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip()),
+                Limit::perMinute(20)->by('ip:'.$request->ip()),
+            ];
+        });
+
+        // Unggah foto bukti: lebih ketat dari API biasa karena berat bagi server.
+        RateLimiter::for('uploads', function (Request $request) {
+            return Limit::perMinute(40)->by('user:'.($request->user()?->id ?: $request->ip()));
         });
 
         // API umum: 120/menit per user (tracking lokasi tiap 10 detik masih aman)

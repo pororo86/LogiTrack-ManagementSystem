@@ -25,6 +25,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rules\Password;
 use UnitEnum;
 
 class UserResource extends Resource
@@ -106,11 +107,11 @@ class UserResource extends Resource
                         ->password()
                         ->revealable()
                         ->required(fn (string $operation): bool => $operation === 'create')
-                        ->minLength(8)
+                        ->rule(Password::min(8)->letters()->numbers())
                         ->maxLength(100)
                         ->dehydrated(fn (?string $state): bool => filled($state))
                         ->helperText(fn (string $operation): ?string => $operation === 'edit'
-                            ? 'Kosongkan bila tidak ingin mengubah password. Mengganti password mengeluarkan akun dari semua perangkat.'
+                            ? 'Kosongkan bila tidak ingin mengubah password. Minimal 10 karakter, huruf dan angka. Mengganti password mengeluarkan akun dari semua perangkat.'
                             : null),
                     Toggle::make('is_active')
                         ->label('Akun aktif')
@@ -224,7 +225,7 @@ class UserResource extends Resource
                             ->password()
                             ->revealable()
                             ->required()
-                            ->minLength(8)
+                            ->rule(Password::min(8)->letters()->numbers())
                             ->maxLength(100),
                     ])
                     ->modalDescription('Semua sesi aplikasi akun ini akan dikeluarkan.')
