@@ -153,6 +153,16 @@ class SecurityCheck extends Command
             'warn',
             true
         );
+
+        $trustedProxies = (array) config('logitrack.trusted_proxies', []);
+
+        $this->check(
+            'TRUSTED_PROXIES tidak menggunakan wildcard',
+            ! in_array('*', $trustedProxies, true),
+            'TRUSTED_PROXIES=* mempercayai semua pengirim. Gunakan alamat IP proxy yang spesifik atau kosongkan untuk deployment FastCGI.',
+            'fail',
+            true
+        );
     }
 
     private function checkCors(): void

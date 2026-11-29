@@ -8,42 +8,85 @@ use App\Models\ValidationPhoto;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class ValidationPhotoController extends Controller
 {
-    /** Foto asli. Disimpan di disk privat; hanya admin/staff berizin yang boleh melihatnya. */
-    public function show(Request $request, ValidationPhoto $photo): StreamedResponse
+    /**
+     * Foto asli. Hanya admin/staff berizin yang dapat melihatnya.
+     */
+    public function show(Request $request, ValidationPhoto $photo): Response
     {
         $this->authorizeView($request);
 
         /** @var FilesystemAdapter $disk */
         $disk = Storage::disk($photo->disk);
+
         abort_unless($disk->exists($photo->file_path), 404);
 
-        return $disk->response($photo->file_path, null, [
-            'Content-Type' => $photo->mime_type,
-            'Cache-Control' => 'private, max-age=3600',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $this->deliverPhoto(
+            $disk,
+            $photo->disk,
+            $photo->file_path,
+            $photo->mime_type,
+            'private, max-age=3600'
+        );
     }
 
-    /** Thumbnail. Bila belum diproses worker, yang ditampilkan foto aslinya. */
-    public function thumb(Request $request, ValidationPhoto $photo): StreamedResponse
+    /**
+     * Thumbnail. Jika belum tersedia, gunakan foto asli.
+     */
+    public function thumb(Request $request, ValidationPhoto $photo): Response
     {
         $this->authorizeView($request);
 
         /** @var FilesystemAdapter $disk */
         $disk = Storage::disk($photo->disk);
+
         $path = $photo->thumbnail_path;
 
         if ($path === null || ! $disk->exists($path)) {
             return $this->show($request, $photo);
         }
 
+        return $this->deliverPhoto(
+            $disk,
+            $photo->disk,
+            $path,
+            'image/jpeg',
+            'private, max-age=86400'
+        );
+    }
+
+    /**
+     * Shared disk menggunakan internal Nginx redirect.
+     * Disk lainnya tetap dikirim melalui PHP.
+     */
+    private function deliverPhoto(
+        FilesystemAdapter $disk,
+        string $diskName,
+        string $path,
+        string $mimeType,
+        string $cacheControl
+    ): Response {
+        $prefix = trim(
+            (string) config('logitrack.photo.accel_redirect', '')
+        );
+
+        if ($diskName === 'shared' && $prefix !== '') {
+            $redirectPath = rtrim($prefix, '/') . '/' . ltrim($path, '/');
+
+            return response('', 200, [
+                'X-Accel-Redirect' => $redirectPath,
+                'Content-Type' => $mimeType,
+                'Cache-Control' => $cacheControl,
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
         return $disk->response($path, null, [
-            'Content-Type' => 'image/jpeg',
-            'Cache-Control' => 'private, max-age=86400',
+            'Content-Type' => $mimeType,
+            'Cache-Control' => $cacheControl,
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
@@ -52,6 +95,10 @@ class ValidationPhotoController extends Controller
     {
         /** @var User|null $user */
         $user = $request->user();
-        abort_unless($user !== null && $user->can('shipments.view'), 403);
+
+        abort_unless(
+            $user !== null && $user->can('shipments.view'),
+            403
+        );
     }
 }

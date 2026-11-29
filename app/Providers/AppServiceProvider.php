@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Shipment;
+use App\Observers\ShipmentObserver;
+use App\Support\ProxyConfig;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -11,8 +14,6 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use App\Models\Shipment;
-use App\Observers\ShipmentObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,9 +28,11 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-        public function boot(): void
+    public function boot(): void
     {
-                // Login: 5x/menit per email+IP, dan 20x/menit per IP (mencegah mencoba banyak email dari satu sumber).
+        ProxyConfig::apply();
+        ProxyConfig::alignScheme((string) config('app.url'));
+
         RateLimiter::for('login', function (Request $request) {
             return [
                 Limit::perMinute(5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip()),

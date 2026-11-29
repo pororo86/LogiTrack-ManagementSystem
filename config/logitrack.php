@@ -3,6 +3,11 @@
 return [
     'shipment_prefix' => env('SHIPMENT_PREFIX', 'INV'),
 
+    'trusted_proxies' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('TRUSTED_PROXIES', ''))
+    ))),
+
     'gps' => [
         'radius' => (int) env('GPS_VALIDATION_RADIUS', 150),     // meter
         'max_accuracy' => (int) env('MAX_GPS_ACCURACY', 100),    // meter
@@ -23,6 +28,7 @@ return [
     'photo' => [
         'disk' => env('PHOTO_DISK', 'local'),
         'max_kb' => (int) env('PHOTO_MAX_KB', 2048),
+        'accel_redirect' => env('PHOTO_ACCEL_REDIRECT', ''),
     ],
 
     'report' => [
