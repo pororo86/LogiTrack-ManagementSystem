@@ -172,6 +172,30 @@ class TrustedProxiesTest extends TestCase
         $this->assertFalse(ProxyConfig::alignScheme(''));
     }
 
+        public function test_the_scheme_is_never_forced_outside_production(): void
+    {
+        $this->assertFalse(ProxyConfig::alignScheme('https://localhost:8443', 'local'));
+        $this->assertFalse(ProxyConfig::alignScheme('https://localhost:8443', 'testing'));
+        $this->assertTrue(ProxyConfig::alignScheme('https://logitrack.example.com', 'production'));
+    }
+
+    public function test_direct_http_access_keeps_http_asset_urls_in_development(): void
+    {
+        config(['app.url' => 'https://localhost:8443']);   // seperti .env lokal saat menguji Nginx
+
+        ProxyConfig::alignScheme((string) config('app.url'), app()->environment());   // seperti AppServiceProvider::boot()
+
+        $html = $this->call('GET', 'http://127.0.0.1:8002/admin/login')->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('https://127.0.0.1:8002/', $html, 'Aset halaman yang dibuka lewat http tidak boleh https.');
+    }
+
+    public function test_the_provider_passes_the_environment_to_alignscheme(): void
+    {
+        $provider = (string) file_get_contents(app_path('Providers/AppServiceProvider.php'));
+
+        $this->assertMatchesRegularExpression('/alignScheme\([^;]*environment\(\)/', $provider);
+    }
     // ------------------------------------------------------------ sambungan dan kebersihan
 
     public function test_wiring_does_not_read_env_inside_bootstrap_app(): void

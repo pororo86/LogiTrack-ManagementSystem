@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         ProxyConfig::apply();
-        ProxyConfig::alignScheme((string) config('app.url'));
+        ProxyConfig::alignScheme((string) config('app.url'), app()->environment());
 
         RateLimiter::for('login', function (Request $request) {
             return [

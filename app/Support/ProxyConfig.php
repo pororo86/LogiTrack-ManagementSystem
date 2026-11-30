@@ -40,8 +40,12 @@ final class ProxyConfig
      * Bila APP_URL memakai https, semua alamat yang dibuat Laravel (tautan, pengalihan, aset) memakai https,
      * apa pun yang terdeteksi dari permintaan. Mengembalikan true bila dipaksa.
      */
-    public static function alignScheme(string $appUrl): bool
+    public static function alignScheme(string $appUrl, string $environment = 'production'): bool
     {
+        if ($environment !== 'production') {
+            return false;
+        }
+
         if (! str_starts_with(strtolower(trim($appUrl)), 'https://')) {
             return false;
         }

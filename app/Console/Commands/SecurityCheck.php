@@ -35,6 +35,7 @@ class SecurityCheck extends Command
         $this->checkTransport();
         $this->checkCors();
         $this->checkSecrets();
+        $this->checkPlaceholders();
         $this->checkStorage();
         $this->checkAccounts();
         $this->checkRuntime();
@@ -316,6 +317,25 @@ class SecurityCheck extends Command
             config('logging.channels.single.level', 'debug') !== 'debug',
             'LOG_LEVEL=debug menulis banyak detail ke log di production. Pakai warning atau error.',
             'warn',
+            true
+        );
+    }
+
+        private function checkPlaceholders(): void
+    {
+        $connection = (string) config('database.default');
+
+        $found = array_values(array_filter([
+            str_starts_with((string) config("database.connections.{$connection}.password"), 'ISI_') ? 'DB_PASSWORD' : null,
+            str_starts_with((string) config('database.redis.default.password'), 'ISI_') ? 'REDIS_PASSWORD' : null,
+            str_contains((string) config('app.url'), 'contoh.com') ? 'APP_URL' : null,
+        ]));
+
+        $this->check(
+            'Tidak ada nilai contoh di .env',
+            $found === [],
+            implode(', ', $found).' masih berisi nilai contoh dari .env.production.example. Buat .env dengan make-env.sh, jangan menyalin contohnya.',
+            'fail',
             true
         );
     }
