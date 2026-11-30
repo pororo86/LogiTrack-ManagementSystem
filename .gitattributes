@@ -1,4 +1,8 @@
-* text=auto eol=lf
+* text=auto
+deploy/** text eol=lf
+*.sh text eol=lf
+*.conf text eol=lf
+.env.production.example text eol=lf
 
 *.blade.php diff=html
 *.css diff=css

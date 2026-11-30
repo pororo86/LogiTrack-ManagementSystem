@@ -13,3 +13,6 @@ Schedule::command('queue:prune-failed --hours=168')->daily();
 
 // Laporan CSV lama tidak menumpuk di penyimpanan: simpan 14 hari.
 Schedule::command('logitrack:reports-prune --days=30')->daily();
+
+// Token driver yang sudah kedaluwarsa dibersihkan dari database.
+Schedule::command('sanctum:prune-expired --hours=24')->daily();
