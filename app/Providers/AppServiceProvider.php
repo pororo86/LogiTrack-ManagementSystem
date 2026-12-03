@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Shipment;
 use App\Observers\ShipmentObserver;
 use App\Support\ProxyConfig;
+use App\Support\LoginTheme;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -33,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
         ProxyConfig::apply();
         ProxyConfig::alignScheme((string) config('app.url'), app()->environment());
 
+        LoginTheme::register();
         RateLimiter::for('login', function (Request $request) {
             return [
                 Limit::perMinute(5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip()),

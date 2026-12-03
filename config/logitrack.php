@@ -52,4 +52,7 @@ return [
         // report-only (hanya melaporkan di konsol browser) | enforce | off
         'csp' => (string) env('SECURITY_CSP', 'report-only'),
     ],
+
+        // Tampilan login bergaya desain di /admin/login (hanya tampilan). false = tampilan Filament bawaan.
+    'login_theme' => (bool) env('LOGIN_THEME', true),
 ];
