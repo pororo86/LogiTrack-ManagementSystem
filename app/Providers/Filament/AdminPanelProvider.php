@@ -17,6 +17,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use App\Support\Brand;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -30,6 +31,10 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->databaseNotificationsPolling('30s')
             ->brandName('LogiTrack')
+            ->brandLogo(Brand::url('light'))
+            ->darkModeBrandLogo(Brand::url('dark'))
+            ->brandLogoHeight(Brand::height())
+            ->favicon(Brand::url('favicon'))
             ->font('Inter')
             ->sidebarCollapsibleOnDesktop()
             ->colors([

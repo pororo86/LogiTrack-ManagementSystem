@@ -1,19 +1,14 @@
 @include('filament.login-theme.styles')
 
 @php
-    $logoFile = public_path('images/LOGITRACK-simbol.svg');
-    $logo = null;
-
-    if (is_file($logoFile) && filesize($logoFile) <= 262144) {
-        $svg = (string) file_get_contents($logoFile);
-        $logo = str_contains($svg, '<svg') ? 'data:image/svg+xml;base64,'.base64_encode($svg) : null;
-    }
+    $logo = \App\Support\Brand::url('light');
+    $showName = $logo === null || ! \App\Support\Brand::logoHasName();
 @endphp
 
 <header class="lt-top">
     <span class="lt-brand" aria-label="LogiTrack">
         @if ($logo)
-            <img src="{{ $logo }}" alt="">
+            <img src="{{ $logo }}" alt="LogiTrack" style="height: {{ \App\Support\Brand::height() }}">
         @else
             <svg viewBox="0 0 62 34" width="62" height="34" fill="none" aria-hidden="true">
                 <path d="M2 28 13 15l7 6L34 7" stroke="#1d3f8f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -22,7 +17,10 @@
                 <path d="M45 5h11v11" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         @endif
-        <span class="lt-wordmark">LOGITRACK</span>
+
+        @if ($showName)
+            <span class="lt-wordmark">LOGITRACK</span>
+        @endif
     </span>
 
     <span class="lt-pill"><i class="lt-dot"></i>Portal operasional</span>

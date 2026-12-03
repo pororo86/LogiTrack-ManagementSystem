@@ -55,4 +55,12 @@ return [
 
         // Tampilan login bergaya desain di /admin/login (hanya tampilan). false = tampilan Filament bawaan.
     'login_theme' => (bool) env('LOGIN_THEME', true),
+    'brand' => [
+        'base' => null,   // null = folder public/ (diubah hanya oleh test)
+        'logo_light' => env('BRAND_LOGO_LIGHT', 'images/logo-light.svg'),
+        'logo_dark' => env('BRAND_LOGO_DARK', 'images/logo-dark.svg'),
+        'favicon' => env('BRAND_FAVICON', 'images/favicon.svg'),
+        'logo_height' => env('BRAND_LOGO_HEIGHT', '2.25rem'),
+        'logo_has_name' => (bool) env('BRAND_LOGO_HAS_NAME', true),   // false bila logo hanya simbol
+    ],
 ];
