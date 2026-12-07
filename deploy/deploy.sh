@@ -99,18 +99,24 @@ chgrp -R www-data "$RELEASE_DIR/bootstrap/cache"
 chmod -R ug+rwX "$RELEASE_DIR/bootstrap/cache"
 find "$RELEASE_DIR/bootstrap/cache" -type d -exec chmod g+s {} +
 
-# ---- pemeriksaan sebelum menyentuh basis data ----
-log "Pemeriksaan sebelum rilis"
+
+# ---- pemeriksaan dan migrasi basis data ----
+log "Pemeriksaan Redis"
 artisan logitrack:redis-check
-artisan logitrack:storage-check
-if [ "$SKIP_SECURITY_GATE" = "1" ]; then
-  echo "PERINGATAN: pemeriksaan keamanan dilewati (hanya untuk rilis pertama)."
-else
-  artisan logitrack:security-check
-fi
 
 log "Migrasi basis data"
 artisan migrate --force
+
+log "Pemeriksaan storage"
+artisan logitrack:storage-check
+
+if [ "$SKIP_SECURITY_GATE" = "1" ]; then
+  echo "PERINGATAN: pemeriksaan keamanan dilewati (hanya untuk rilis pertama)."
+else
+  log "Pemeriksaan keamanan"
+  artisan logitrack:security-check
+fi
+
 
 log "Menyiapkan cache"
 COMMANDS="$(artisan list --raw)"
