@@ -120,9 +120,14 @@ fi
 
 log "Menyiapkan cache"
 COMMANDS="$(artisan list --raw)"
-if grep -q '^filament:assets' <<<"$COMMANDS"; then artisan filament:assets; fi
+
+# Aset Filament sudah dipublikasikan oleh composer install melalui filament:upgrade.
+# Jangan publikasikan ulang sebagai www-data karena direktori public tidak writable.
 artisan optimize
-if grep -q '^filament:optimize' <<<"$COMMANDS"; then artisan filament:optimize; fi
+
+if grep -q '^filament:optimize' <<<"$COMMANDS"; then
+  artisan filament:optimize
+fi
 
 # ---- pengalihan atomik ----
 log "Mengalihkan ke rilis baru"
