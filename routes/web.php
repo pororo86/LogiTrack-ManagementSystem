@@ -6,9 +6,7 @@ use App\Http\Controllers\Admin\ValidationPhotoController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\ReportDownloadController;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/admin');
 
 Route::get('/media/validation-photos/{photo}', [ValidationPhotoController::class, 'show'])
     ->name('media.validation-photo');
