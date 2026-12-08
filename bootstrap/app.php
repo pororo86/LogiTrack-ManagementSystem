@@ -24,12 +24,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-
         $middleware->alias([
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
             'driver' => \App\Http\Middleware\EnsureDriver::class,
         ]);
+
+        // API tanpa autentikasi harus menghasilkan JSON 401, bukan redirect.
+        // Pengguna web diarahkan ke halaman login Filament.
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('api/*')
+                ? null
+                : route('filament.admin.auth.login')
+        );
 
         // Pertahankan SecurityHeaders dari Phase 30.
         $middleware->append(SecurityHeaders::class);
