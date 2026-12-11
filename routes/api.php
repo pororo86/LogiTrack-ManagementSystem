@@ -30,6 +30,8 @@ Route::middleware(['auth:sanctum', 'abilities:driver', 'driver', 'throttle:api']
     Route::get('/companies', [CompanyController::class, 'index']);
     Route::get('/vehicles', [VehicleController::class, 'index']);
     Route::put('/me', [AuthController::class, 'updateProfile']);
+    Route::put('/me/password', [AuthController::class, 'changePassword'])
+        ->middleware('throttle:5,1,change-password');
     Route::get('/reports/summary', [ReportController::class, 'summary']);
 
     Route::get('/shipments/active', [ShipmentController::class, 'active']);

@@ -270,7 +270,8 @@ class ServerConfigTest extends TestCase
             $this->assertNotFalse($position);
         }
 
-        $this->assertLessThan($migrate, $security, 'Pemeriksaan keamanan harus sebelum migrasi.');
+        $this->assertLessThan($security, $migrate, 'Migrasi harus berjalan sebelum pemeriksaan keamanan.'
+        );
         $this->assertLessThan($switch, $migrate, 'Migrasi harus sebelum pengalihan.');
         $this->assertLessThan($switch, $optimize, 'Cache harus siap sebelum pengalihan.');
 

@@ -7,6 +7,9 @@ use App\Http\Requests\Api\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Http\Requests\Api\ChangePasswordRequest;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -104,6 +107,49 @@ class AuthController extends Controller
             new UserResource($user->refresh()->load('driver.vehicle')),
             'Profil berhasil diperbarui'
         );
+    }
+
+        /** Ganti password sendiri. Perangkat lain keluar otomatis; perangkat ini tetap masuk. */
+    public function changePassword(ChangePasswordRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! Hash::check((string) $request->input('current_password'), (string) $user->password)) {
+            Log::warning('auth.password_change_failed', ['user_id' => $user->id, 'ip' => $request->ip()]);
+
+            // 422 (bukan 401): aplikasi mengeluarkan pengguna otomatis saat menerima 401.
+            throw ValidationException::withMessages([
+                'current_password' => ['Password saat ini salah.'],
+            ]);
+        }
+
+        $current = $user->currentAccessToken();
+        $revoked = 0;
+
+        DB::transaction(function () use ($user, $request, $current, &$revoked): void {
+            $user->forceFill([
+                'password' => (string) $request->input('password'),   // di-hash otomatis oleh cast "hashed"
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            $others = $user->tokens();
+            if ($current instanceof PersonalAccessToken) {
+                $others->where('id', '!=', $current->id);
+            }
+            $revoked = $others->delete();
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'password.changed',
+                'auditable_type' => User::class,
+                'auditable_id' => $user->id,
+                'new_values' => ['other_sessions_revoked' => $revoked],
+                'ip_address' => $request->ip(),
+            ]);
+        });
+
+        return ApiResponse::success(['other_sessions_revoked' => $revoked], 'Password berhasil diubah.');
     }
 
     public function logout(Request $request): JsonResponse
