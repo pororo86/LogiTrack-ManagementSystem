@@ -95,6 +95,7 @@
         var items = {};
         var order = [];
         var selected = null;
+        var routeLine = null;
         var fitted = false;
         var query = '';
 
@@ -191,12 +192,51 @@
             }
         }
 
+                function renderRoute() {
+            var it = items[selected];
+
+            if (routeLine) {
+                map.removeLayer(routeLine);
+                routeLine = null;
+            }
+
+            if (!it || !Array.isArray(it.route_points) || it.route_points.length < 2) {
+                return;
+            }
+
+            var points = it.route_points
+                .filter(function (point) {
+                    return point.lat !== null &&
+                        point.lng !== null &&
+                        isFinite(Number(point.lat)) &&
+                        isFinite(Number(point.lng));
+                })
+                .map(function (point) {
+                    return [Number(point.lat), Number(point.lng)];
+                });
+
+            if (points.length < 2) {
+                return;
+            }
+
+            routeLine = L.polyline(points, {
+                color: '#2563eb',
+                weight: 5,
+                opacity: 0.8,
+                lineCap: 'round',
+                lineJoin: 'round'
+            }).addTo(map);
+
+            routeLine.bringToBack();
+        }
+
         function select(id, pan) {
             selected = id;
             if (pan && markers[id]) {
                 map.setView(markers[id].getLatLng(), Math.max(map.getZoom(), 15));
                 markers[id].openPopup();
             }
+            renderRoute();
             renderList();
             renderDetail();
         }
@@ -295,6 +335,7 @@
             });
 
             fitOnce();
+            renderRoute();
             renderList();
             renderDetail();
         }

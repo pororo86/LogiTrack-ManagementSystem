@@ -7,6 +7,7 @@ use App\Enums\ShipmentStatus;
 use App\Enums\DestinationStatus;
 use App\Filament\Resources\ShipmentResource;
 use App\Models\Driver;
+use App\Models\DriverLocation;
 use App\Models\Shipment;
 use Illuminate\Support\Carbon;
 
@@ -45,8 +46,11 @@ class FleetService
             ->where('status', ShipmentStatus::Completed->value)
             ->whereNotNull('driver_id')
             ->where('completed_at', '>=', $now->copy()->subDay())
-            ->pluck('driver_id')
-            ->flip();
+            ->with('destinations')
+            ->orderByDesc('completed_at')
+            ->get()
+            ->unique('driver_id')
+            ->keyBy('driver_id');
 
         $drivers = Driver::query()
             ->with(['user', 'vehicle'])
@@ -56,14 +60,17 @@ class FleetService
         $items = [];
 
         foreach ($drivers as $driver) {
-            $shipment = $active->get($driver->id);
+                        $activeShipment = $active->get($driver->id);
+            $shipment = $activeShipment ?? $doneRecently->get($driver->id);
 
-            if ($shipment === null && ! $doneRecently->has($driver->id)) {
+            if ($shipment === null) {
                 continue;
             }
 
+            $isDone = $activeShipment === null;
+
             $state = match (true) {
-                $shipment === null => 'done',
+                $isDone => 'done',
                 $shipment->is_late => 'late',
                 in_array($shipment->status, DriverLocationService::TRACKABLE, true) => 'moving',
                 default => 'waiting',
@@ -71,6 +78,22 @@ class FleetService
 
             $pos = $this->locations->latestFor($driver);
             [$current, $progress] = $this->progressOf($shipment);
+
+            // Maksimal 500 titik GPS per pengiriman, dari lama ke terbaru.
+            $routePoints = DriverLocation::query()
+                ->where('shipment_id', $shipment->id)
+                ->orderByDesc('recorded_at')
+                ->orderByDesc('id')
+                ->limit(500)
+                ->get(['latitude', 'longitude', 'recorded_at'])
+                ->reverse()
+                ->values()
+                ->map(fn (DriverLocation $location) => [
+                    'lat' => (float) $location->latitude,
+                    'lng' => (float) $location->longitude,
+                    'recorded_at' => $location->recorded_at?->toIso8601String(),
+                ])
+                ->all();
 
             $items[] = [
                 'id' => $driver->id,
@@ -99,6 +122,7 @@ class FleetService
                     ? Carbon::parse($pos['recorded_at'])->locale('id')->diffForHumans()
                     : null,
                 'recorded_at' => $pos['recorded_at'] ?? null,
+                'route_points' => $routePoints,
                 'stale' => $driver->is_stale,
             ];
         }

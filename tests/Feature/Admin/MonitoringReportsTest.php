@@ -166,8 +166,20 @@ class MonitoringReportsTest extends TestCase
         $this->shipment($idle, 'draft');
         $this->shipment($inactive, 'in_transit');
 
-        $this->locate($moving, $s1);
-        $this->locate($late, $s2, -6.13, 106.78);
+        // Titik GPS sebelumnya untuk menguji urutan breadcrumb.
+DriverLocation::create([
+    'driver_id' => $moving->id,
+    'shipment_id' => $s1->id,
+    'latitude' => -6.1270,
+    'longitude' => 106.7990,
+    'accuracy' => 8,
+    'speed' => 10,
+    'recorded_at' => now()->subMinute(),
+]);
+
+// Titik GPS terbaru.
+$this->locate($moving, $s1);
+$this->locate($late, $s2, -6.13, 106.78);
 
         $items = collect(app(FleetService::class)->snapshot()['items'])->keyBy('name');
 
@@ -181,6 +193,23 @@ class MonitoringReportsTest extends TestCase
         $this->assertNull($items['Candra']['lat']);         // belum ada lokasi, tetap tampil di daftar
         $this->assertSame('done', $items['Deni']['state']);
         $this->assertFalse($items['Budi']['stale']);
+        $this->assertCount(2, $items['Budi']['route_points']);
+
+$this->assertEquals([
+    'lat' => -6.1270,
+    'lng' => 106.7990,
+], array_intersect_key($items['Budi']['route_points'][0], [
+    'lat' => true,
+    'lng' => true,
+]));
+
+$this->assertEquals([
+    'lat' => -6.1266,
+    'lng' => 106.7984,
+], array_intersect_key($items['Budi']['route_points'][1], [
+    'lat' => true,
+    'lng' => true,
+]));
     }
 
     public function test_fleet_endpoint_is_protected(): void
