@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\ShipmentFlowController;
 use App\Http\Controllers\Api\ShipmentValidationController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\DriverLocationController;
+use App\Http\Controllers\Api\ShipmentRouteController;
 use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -52,5 +53,7 @@ Route::middleware(['auth:sanctum', 'abilities:driver', 'driver', 'throttle:api']
     Route::post('/driver/location', [DriverLocationController::class, 'storeForActive']);
     Route::post('/shipments/{shipment}/locations', [DriverLocationController::class, 'store']);
     Route::get('/shipments/{shipment}/locations', [DriverLocationController::class, 'index']);
+    Route::get('/shipments/{shipment}/route', [ShipmentRouteController::class, 'show'])
+        ->middleware('throttle:30,1,route');
 });
 // Route::middleware(['auth:sanctum', 'abilities:driver', 'throttle:api'])->group(...)

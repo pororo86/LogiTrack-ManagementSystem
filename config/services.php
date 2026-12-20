@@ -28,6 +28,15 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Routing jalan raya (OpenRouteService). Daftar gratis di openrouteservice.org lalu isi di .env.
+    'openrouteservice' => [
+        'key' => env('ORS_API_KEY'),
+        'base_url' => env('ORS_BASE_URL', 'https://api.openrouteservice.org'),
+        'profile' => env('ORS_PROFILE', 'driving-car'),
+        'timeout' => (int) env('ORS_TIMEOUT', 8),
+        'cache_seconds' => (int) env('ORS_CACHE_SECONDS', 120),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
