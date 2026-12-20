@@ -47,6 +47,8 @@ return [
             'report' => false,
         ],
 
+        // Cloudflare R2 (kompatibel S3): isi AWS_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com,
+        // AWS_DEFAULT_REGION=auto, AWS_USE_PATH_STYLE_ENDPOINT=true. Bucket dibiarkan PRIVAT.
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

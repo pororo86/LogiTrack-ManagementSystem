@@ -29,6 +29,8 @@ return [
         'disk' => env('PHOTO_DISK', 'local'),
         'max_kb' => (int) env('PHOTO_MAX_KB', 2048),
         'accel_redirect' => env('PHOTO_ACCEL_REDIRECT', ''),
+        // Disk S3/R2: lama link foto sementara berlaku (menit).
+        'signed_url_minutes' => (int) env('PHOTO_SIGNED_URL_MINUTES', 5),
     ],
 
     'report' => [

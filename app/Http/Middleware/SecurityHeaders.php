@@ -54,11 +54,16 @@ class SecurityHeaders
         $socket = (($realtime['scheme'] ?? 'http') === 'https' ? 'wss' : 'ws')
             .'://'.($realtime['host'] ?? '127.0.0.1').':'.($realtime['port'] ?? 8080);
 
+        $imageHosts = ['https://tile.openstreetmap.org', 'https://cdnjs.cloudflare.com'];
+        if ($photoHost = $this->photoStorageHost()) {
+            $imageHosts[] = $photoHost;
+        }
+
         return implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com",
             "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.bunny.net",
-            "img-src 'self' data: blob: https://tile.openstreetmap.org https://cdnjs.cloudflare.com",
+            "img-src 'self' data: blob: ".implode(' ', $imageHosts),
             "font-src 'self' data: https://fonts.bunny.net",
             "connect-src 'self' {$socket}",
             "frame-ancestors 'self'",
@@ -66,5 +71,23 @@ class SecurityHeaders
             "form-action 'self'",
             "object-src 'none'",
         ]);
+    }
+
+    /** Foto di R2/S3 dibuka lewat link bertanda tangan ke host lain, jadi host itu harus boleh untuk <img>. */
+    private function photoStorageHost(): ?string
+    {
+        $disk = (array) config('filesystems.disks.'.config('logitrack.photo.disk', 'local'), []);
+        if (($disk['driver'] ?? null) !== 's3') {
+            return null;
+        }
+
+        $endpoint = (string) ($disk['endpoint'] ?? '');
+        $host = parse_url($endpoint, PHP_URL_HOST);
+        if (! $host) {
+            return 'https://*.amazonaws.com';
+        }
+
+        // R2: link bertanda tangan memakai <bucket>.<account>.r2.cloudflarestorage.com atau path-style.
+        return 'https://'.$host.' https://*.'.$host;
     }
 }

@@ -84,6 +84,30 @@ class ValidationPhotoController extends Controller
             ]);
         }
 
+        // S3/R2: izin sudah diperiksa di atas; browser mengambil foto langsung dari penyimpanan
+        // lewat link sementara, jadi server tidak ikut mengalirkan byte foto.
+        if (config("filesystems.disks.{$diskName}.driver") === 's3') {
+            try {
+                $url = $disk->temporaryUrl(
+                    $path,
+                    now()->addMinutes(max(1, (int) config('logitrack.photo.signed_url_minutes', 5))),
+                    [
+                        'ResponseContentType' => $mimeType,
+                        'ResponseContentDisposition' => 'inline',
+                    ],
+                );
+
+                return redirect()->away($url)->withHeaders([
+                    // Link berubah tiap kali; jangan simpan redirect-nya lebih lama dari umur link.
+                    'Cache-Control' => 'private, no-store',
+                    'Referrer-Policy' => 'no-referrer',
+                ]);
+            } catch (\Throwable $e) {
+                report($e);
+                // Jatuh ke pengiriman lewat PHP di bawah.
+            }
+        }
+
         return $disk->response($path, null, [
             'Content-Type' => $mimeType,
             'Cache-Control' => $cacheControl,
